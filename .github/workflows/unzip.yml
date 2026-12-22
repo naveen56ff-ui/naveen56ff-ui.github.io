@@ -1,0 +1,21 @@
+on: push
+permissions:
+  contents: write
+  pages: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          unzip -o sunrise-app.zip
+          touch .nojekyll
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git add index.html manifest.json sw.js icon-192.png icon-512.png .nojekyll
+          git diff --cached --quiet && exit 0
+          git commit -m "Unzip app"
+          git push
+          gh api -X POST repos/$GITHUB_REPOSITORY/pages/builds
+        env:
+          GH_TOKEN: ${{ github.token }}
