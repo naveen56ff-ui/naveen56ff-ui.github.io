@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Naveen’s Sunrise Planner</title>
+<meta name="claude:search" content="A daily to-do list and self-improvement planner. Add tasks, tick habits and write a short reflection while a sun rises with your progress. Also a habit tracker and daily journal.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f5fb;--ink:#1d1c3b;--soft:#5d5d7d;--line:#d5d8ea;--sun:#ffb627;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14132b;--ink:#eeeefc;--soft:#a9a9c9;--line:#343259;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#14132b;--ink:#eeeefc;--soft:#a9a9c9;--line:#343259;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:1rem}
+#sky{position:relative;height:15rem;overflow:hidden;border-radius:12rem 12rem 1rem 1rem;background:#2b2a5e;color:#fff;transition:background .8s}
+#sun{position:absolute;left:50%;width:7rem;height:7rem;margin-left:-3.5rem;border-radius:50%;background:var(--sun);transition:top .8s}
+#land{position:absolute;bottom:0;width:100%;height:6rem;background:#1d1c3b;text-align:center;padding-top:.8rem}
+h1{margin:0;font-size:1.5rem}h2{font-size:1.15rem;margin:2rem 0 .5rem}
+p{margin:.2rem 0}.soft{color:var(--soft);font-size:.9rem}
+form{display:flex;gap:.5rem}
+input[type=text],textarea{flex:1;min-width:0;font:inherit;color:var(--ink);background:transparent;border:1.5px solid var(--line);border-radius:.6rem;padding:.6rem}
+textarea{width:100%;min-height:6rem}
+button{font:inherit;font-weight:700;border:0;border-radius:.6rem;background:var(--sun);color:#1d1c3b;padding:.6rem 1rem;cursor:pointer}
+ul{list-style:none;padding:0;margin:.5rem 0}
+li{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+label{flex:1;display:flex;gap:.7rem;align-items:center;padding:.7rem 0;overflow-wrap:anywhere}
+input[type=checkbox]{width:1.3rem;height:1.3rem;flex:none;accent-color:#e59a00}
+:checked+span{text-decoration:line-through;color:var(--soft)}
+.x{background:none;color:var(--soft);font-weight:400}
+#week{display:grid;grid-template-columns:repeat(7,1fr);gap:.4rem;text-align:center;font-size:.8rem}
+#week i{display:flex;align-items:flex-end;height:4rem;border-radius:2rem 2rem .3rem .3rem;border:1px solid var(--line);overflow:hidden}
+#week b{width:100%;background:var(--sun)}
+</style>
+</head>
+<body>
+<main>
+<div id="sky"><div id="sun"></div><div id="land"><h1 id="hello"></h1><p id="status"></p></div></div>
+
+<h2>Today’s to-do list</h2>
+<form data-list="tasks"><input type="text" aria-label="New task" placeholder="What will you do today?" required maxlength="120"><button>Add task</button></form>
+<ul id="tasks"></ul>
+
+<h2>Improve myself</h2>
+<p class="soft">Small habits that reset every morning.</p>
+<ul id="habits"></ul>
+<form data-list="habits"><input type="text" aria-label="New habit" placeholder="A new habit" required maxlength="80"><button>Add habit</button></form>
+
+<h2>Tonight’s reflection</h2>
+<textarea id="note" aria-label="Reflection" placeholder="What went well? What will I do better tomorrow?"></textarea>
+
+<h2>Last 7 days</h2>
+<p id="streak" class="soft"></p>
+<div id="week"></div>
+<p class="soft" id="warn">Your list is saved in this browser on this device.</p>
+</main>
+<script>
+const KEY='naveen-sunrise', $=id=>document.getElementById(id);
+const key=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+let S={days:{},habits:['Read 10 pages','Exercise or walk','Learn one new thing'].map((t,i)=>({id:i+1,t}))};
+try{S=JSON.parse(localStorage.getItem(KEY))||S}catch(e){}
+let today;
+function day(){
+  const k=key(new Date());
+  if(!S.days[k]){
+    const prev=S.days[today]||Object.values(S.days).pop();
+    S.days[k]={tasks:prev?prev.tasks.filter(t=>!t.done).map(t=>({...t})):[],done:{},note:''};
+  }
+  if(today!==k){today=k;$('note').value=S.days[k].note}
+  return S.days[k];
+}
+function save(){
+  const d=day();
+  d.total=d.tasks.length+S.habits.length;
+  d.count=d.tasks.filter(t=>t.done).length+S.habits.filter(h=>d.done[h.id]).length;
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$('warn').textContent='This browser is blocking saving, so your list will be lost when you close the page.'}
+}
+function row(item,checked,toggle,remove){
+  const li=document.createElement('li'),l=document.createElement('label'),c=document.createElement('input'),s=document.createElement('span'),x=document.createElement('button');
+  c.type='checkbox';c.checked=checked;s.textContent=item.t;
+  c.onchange=()=>{toggle(c.checked);draw()};
+  x.className='x';x.textContent='✕';x.setAttribute('aria-label','Delete '+item.t);
+  x.onclick=()=>{remove();draw()};
+  l.append(c,s);li.append(l,x);return li;
+}
+function draw(){
+  const d=day();save();
+  $('tasks').replaceChildren(...d.tasks.map(t=>row(t,t.done,v=>t.done=v,()=>d.tasks=d.tasks.filter(a=>a!==t))));
+  if(!d.tasks.length)$('tasks').innerHTML='<li class="soft"><label>Add your first task above.</label></li>';
+  $('habits').replaceChildren(...S.habits.map(h=>row(h,!!d.done[h.id],v=>d.done[h.id]=v,()=>S.habits=S.habits.filter(a=>a!==h))));
+  const p=d.total?d.count/d.total:0;
+  $('sun').style.top=(10-p*8.5)+'rem';
+  $('sky').style.background=p<.34?'#2b2a5e':p<.67?'#a8456b':'#1f6fa8';
+  const h=new Date().getHours();
+  $('hello').textContent=(h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', Naveen';
+  $('status').textContent=p===1?'Your sun is fully up. Well done!':d.count+' of '+d.total+' done';
+  const week=[...Array(7)].map((_,i)=>{const t=new Date();t.setDate(t.getDate()-6+i);return t});
+  $('week').replaceChildren(...week.map(t=>{
+    const r=S.days[key(t)],v=r&&r.total?r.count/r.total:0,el=document.createElement('div');
+    el.innerHTML='<i><b style="height:'+v*100+'%"></b></i>'+t.toLocaleDateString('en-IN',{weekday:'short'});return el;
+  }));
+  let n=0,t=new Date();
+  if(!d.count)t.setDate(t.getDate()-1);
+  while(S.days[key(t)]&&S.days[key(t)].count){n++;t.setDate(t.getDate()-1)}
+  $('streak').textContent='Current streak: '+n+(n===1?' day':' days');
+}
+document.querySelectorAll('form').forEach(f=>f.onsubmit=e=>{
+  e.preventDefault();
+  const i=f.querySelector('input'),t=i.value.trim();if(!t)return;
+  (f.dataset.list==='tasks'?day().tasks:S.habits).push({id:Date.now(),t});
+  i.value='';draw();
+});
+$('note').oninput=e=>{day().note=e.target.value;save()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw()});
+draw();
+</script>
+</body>
+</html>
